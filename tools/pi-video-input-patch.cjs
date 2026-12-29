@@ -11,10 +11,11 @@
  * pi's models.json schema types a model's input modalities as an array of a two-value
  * union and nothing else: `ModelInputModalitySchema = oneOf(MODEL_INPUT_MODALITIES)`,
  * with `MODEL_INPUT_MODALITIES = ["text", "image"]`. Declaring `"input": ["text",
- * "image", "video"]` for a video-capable vLLM model therefore fails validation — and pi does
- * not degrade gracefully on a schema error: `ModelConfig.load()` replaces the WHOLE
- * file with an empty config plus `Invalid models.json schema: ...`, so every declared
- * model in the file disappears (auto-discovered router models excepted). An `"video"`
+ * "image", "video"]` for a video-capable model behind an OpenAI-compatible server
+ * (radiance, vLLM, …) therefore fails validation — and pi does not degrade gracefully on
+ * a schema error: `ModelConfig.load()` replaces the WHOLE file with an empty config plus
+ * `Invalid models.json schema: ...`, so every declared model in the file disappears
+ * (auto-discovered router models excepted). An `"video"`
  * typo in models.json does not cost you one model, it costs you the file.
  *
  * There is no supported way in to widen that union. The schema is compiled at

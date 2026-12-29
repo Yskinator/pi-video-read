@@ -2,11 +2,11 @@
 
 Adds **video input** to [pi](https://github.com/badlogic/pi-mono): the `read` tool
 accepts video files (`.mp4 .m4v .webm .mov .mkv .avi .ogv`), and a
-video-capable model behind an OpenAI-compatible API (e.g. **vLLM**) actually
+video-capable model behind an OpenAI-compatible API (e.g. **radiance**, **vLLM**) actually
 receives the video via the `video_url` content part.
 
 ```
-pi -p --model vllm/qwen3.8-27b "Use the read tool to read /tmp/vtest/test.mp4, then describe it."
+pi -p --model radiance/qwen3.8-flash-next "Use the read tool to read /tmp/vtest/test.mp4, then describe it."
 ```
 
 ## How it works (3 mechanisms)
@@ -140,7 +140,7 @@ curl -s http://localhost:8000/v1/chat/completions \
   -d "$(python3 - <<'EOF'
 import base64, json
 b64 = base64.b64encode(open("/tmp/vtest/test.mp4","rb").read()).decode()
-print(json.dumps({"model":"qwen3.8-27b","max_tokens":300,
+print(json.dumps({"model":"qwen3.8-flash-next","max_tokens":300,
   "messages":[{"role":"user","content":[
     {"type":"video_url","video_url":{"url":f"data:video/mp4;base64,{b64}"}},
     {"type":"text","text":"Describe this video."}]}]}))
@@ -154,8 +154,8 @@ clip: ≈2,343 prompt tokens.
 
 ## Limitations
 
-- **Frame sampling is server-side.** vLLM samples ~32 frames from the video by
-  default; very fast changes between sampled frames can be missed.
+- **Frame sampling is server-side.** The server picks the frames — vLLM sampled ~32
+  frames per video in testing; very fast changes between sampled frames can be missed.
 - **Audio is not analyzed.** Only the visual track reaches the model.
 - **Token cost re-attaches on every request.** Once a video is read in a
   session, it is injected into *every* subsequent provider request in that
@@ -171,6 +171,6 @@ clip: ≈2,343 prompt tokens.
 - **`"video"` in `models.json` needs a patched pi.** Stock pi rejects the value and
   takes the entire `models.json` down with it; see *Model capability gating* for the
   `tools/pi-video-input-patch.cjs` script and the `pi.registerProvider()` way around it.
-- **Server-side caps may apply.** vLLM's `--limit-mm-per-prompt` can cap the
+- **Server-side caps may apply.** vLLM-style servers' `--limit-mm-per-prompt` can cap the
   number of media items per request; with several videos attached the request
   may be rejected once the cap is exceeded.
