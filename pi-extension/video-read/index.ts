@@ -18,9 +18,9 @@
  * `videoCapabilityFor` below): `allowed` when `model.input` contains "video",
  * `refused` only when the model is explicitly declared in models.json without it,
  * and `unknown` (fail open, attach exactly as before) for everything pi
- * auto-discovered. `"video"` is not a value stock pi accepts in models.json — the
- * container widens pi's installed dist at build time
- * (docker/pi-video-input-patch.cjs in the agent-container repo), and pi itself then
+ * auto-discovered. `"video"` is not a value stock pi accepts in models.json — the pi
+ * install has to be patched for it (tools/pi-video-input-patch.cjs in this repo, run
+ * right after pi is installed), and pi itself then
  * ignores the value; this file is its only consumer.
  *
  * Node built-ins only; no npm dependencies. Loaded via jiti (no build step).
@@ -197,7 +197,7 @@ type VideoCapability = "allowed" | "refused" | "unknown";
  *
  * `input` is widened to `readonly string[]` in exactly this one place, deliberately:
  * pi's declared type is `("text" | "image")[]`, which is only true of an UNPATCHED pi.
- * The container's build-time patch widens pi's own models.json schema, so `"video"`
+ * The pi dist patch widens pi's own models.json schema, so `"video"`
  * genuinely exists at runtime and the shipped types are what lag behind. Widening it
  * here keeps `any` out of the rest of the file, and the wider type stays correct on a
  * stock pi (where the value simply never appears).
@@ -375,8 +375,8 @@ function videoRefusalText(model: ModelLike | undefined, requestedPath: string): 
     `Did not attach ${requestedPath}: the current model (${describeModel(model)}) is declared in models.json ` +
     `without "video" in its "input" array, so this extension treats it as unable to see video and sending the ` +
     `file would only produce an API error. To allow it, add "video" to that model's "input" array in ` +
-    `${path.join(resolveAgentDir(), "models.json")} — stock pi's schema rejects "video", so the container image has ` +
-    `to be built with the pi dist patch — or switch to a model that declares video input. Text and image reads ` +
+    `${path.join(resolveAgentDir(), "models.json")} — stock pi's schema rejects "video", so that requires a pi ` +
+    `install patched with tools/pi-video-input-patch.cjs — or switch to a model that declares video input. Text and image reads ` +
     `are unaffected by this gate.`
   );
 }

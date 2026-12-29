@@ -67,22 +67,51 @@ mid-session takes effect on the next read; a missing or unparseable `models.json
 
 **pi does not support `"video"` as an input modality.** Its `models.json` schema allows
 only `"text" | "image"`, and a schema error discards the whole file, so the value has to
-be unlocked in pi itself: the agent-container image patches pi's installed dist at build
-time (`docker/pi-video-input-patch.cjs`, run immediately after the pinned `npm install
--g` in the Dockerfile), widening the modality list in the minified
+be unlocked in pi itself. `tools/pi-video-input-patch.cjs` does that: it edits pi's
+*installed* files, so you run it once per install, after installing pi and again after
+every pi update (it is written for pi **1.12.0** and refuses to run against any other
+version). Where to run it is up to you — in my setup it is one step in the container
+image's build, immediately after the pinned `npm install -g`, so the image can never ship
+with an unpatched pi; anywhere that runs after the install, as whoever owns it, and
+before pi starts is equally fine. It widens the modality list in the minified
 `dist/bundle/chunks/chunk-*.js` the `pi` binary actually runs (the chunk name is a
 content hash and changes with every pi release, so the patcher greps for
 `MODEL_INPUT_MODALITIES` rather than hardcoding a filename) and in `pi-ai`'s
 `dist/providers/model-schema.js`, the unminified list pi's SDK path imports. pi then ignores
 `"video"` completely (every consumer in pi and pi-ai tests a boolean
-`input.includes("image")`); this extension is the only thing that reads it. On a stock pi
+`input.includes("image")`); this extension is the only thing that reads it. On an unpatched pi
 the value cannot appear in `models.json` at all, and everything here falls back to
 fail-open.
 
 If you cannot patch pi, declare the model from an extension instead: providers registered
 with `pi.registerProvider()` are never validated against `models.json`'s schema, so you
 can hand it `input: ["text", "image", "video"]` directly and the gate sees `allowed`
-with no build-time patch.
+with no patch to pi at all.
+
+### Running the patcher by hand
+
+It ships with this repo because the extension is the only thing that cares about the
+value, but it is a standalone zero-dependency CommonJS script — nothing here imports it.
+It patches the *installed* pi, so it has to run as whoever owns that install (root for a
+global `npm install -g`), and it is idempotent:
+
+```bash
+sudo node tools/pi-video-input-patch.cjs          # patch the global install
+node tools/pi-video-input-patch.cjs               # EACCES on the first write, and it says why
+PI_PATCH_ROOT=/tmp/pi-copy/node_modules/@earendil-works/pi-coding-agent \
+  node tools/pi-video-input-patch.cjs             # a copy, for re-verifying anchors
+```
+
+(Any run against a pi that is not 1.12.0 stops at the version assert before it gets that
+far — that is the intended behaviour, not a permissions problem.)
+
+It asserts the installed version, asserts exact anchor counts before and after every
+replacement, then verifies by actually running `pi --offline --list-models` against a
+throwaway agent dir containing a `"video"` model — so a pi that has moved on fails loudly
+instead of producing an install that rejects your `models.json`. The header of the script
+explains which anchors to re-check, and why the modality list has to be found by grepping
+for `MODEL_INPUT_MODALITIES` rather than by a chunk filename (content-hashed, changes
+every release).
 
 ## Install
 
@@ -106,7 +135,7 @@ pi -e /workdir/pi-video-read/pi-extension/video-read/index.ts
 ## Verified wire format (curl)
 
 ```bash
-curl -s http://host.docker.internal:8019/v1/chat/completions \
+curl -s http://localhost:8000/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d "$(python3 - <<'EOF'
 import base64, json
@@ -139,9 +168,9 @@ clip: ≈2,343 prompt tokens.
   request (see *Model capability gating*). A model pi auto-discovered is still not
   refused on a guess: it gets the video, and if that server cannot handle it you get the
   400 as before.
-- **`"video"` in `models.json` needs the patched image.** Stock pi rejects the value and
+- **`"video"` in `models.json` needs a patched pi.** Stock pi rejects the value and
   takes the entire `models.json` down with it; see *Model capability gating* for the
-  build-time patch and the `pi.registerProvider()` way around it.
+  `tools/pi-video-input-patch.cjs` script and the `pi.registerProvider()` way around it.
 - **Server-side caps may apply.** vLLM's `--limit-mm-per-prompt` can cap the
   number of media items per request; with several videos attached the request
   may be rejected once the cap is exceeded.
