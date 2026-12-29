@@ -1,0 +1,8 @@
+{
+  "name": "pi-video-read",
+  "version": "0.1.0",
+  "description": "Adds video input to pi: the read tool attaches video files (mp4, webm, mov, mkv, avi, ogv) to video-capable models (e.g. vLLM) via the video_url content part.",
+  "keywords": ["pi-package"],
+  "type": "module",
+  "pi": { "extensions": ["./pi-extension/video-read/index.ts"] }
+}
